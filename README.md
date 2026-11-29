@@ -6,8 +6,8 @@ shckit grew out of decompiling Dreamcast games:
 
 - **Patch** SHC's output minimally, with targeted, deterministic rules, to rebuild specific SDK library members.
 - **Inspect** an assembly function for a pattern no Dreamcast SHC compiler is known to write from C, inline assembly aside.
-- **Check** assembly for instructions the opcode table doesn't hold and for control-flow hazards.
-- **Lint** asmsh assembly: the format is old, and decomp projects need a modern tool to keep their source formatted.
+- **Check** assembly for instructions outside shckit's opcode table and for control-flow hazards.
+- **Lint** the layout of asmsh source.
 - **Translate** asmsh assembly to GNU as text that binutils assembles to asmsh's bytes, within stated limits, so a build can leave Hitachi's assembler out.
 
 ## Build
@@ -50,7 +50,7 @@ asmsh patched.src -object=patched.obj -cpu=sh4 -endian=little -sjis -private
 x.src:3: _f: abi: return-above-entry (SP +8)
 ```
 
-Without `--end`, inspection continues to the end of the entry's `.SECTION` block. Give `--end` when another function follows in that block. SHC's inter-module optimizer can produce some of these patterns from C alone. The reference gives the [scope of a match](docs/inspect.md#what-a-witness-claims) and the [evidence for each rule](docs/inspect.md#evidence).
+`none` means no rule matched; it doesn't establish that SHC compiled the function from C. Without `--end`, inspection continues to the end of the entry's `.SECTION` block. Give `--end` when another function follows in that block. SHC's inter-module optimizer can produce some of these patterns from C alone. The reference gives the [scope of a match](docs/inspect.md#what-a-witness-claims), and its companion page the [evidence for each rule](docs/inspect-evidence.md).
 
 [`translate`](docs/translate.md) writes `IN` as GNU as text for `sh-elf-as`, with literal pools where asmsh puts them. The [compatibility limits](docs/translate.md#limits) cover cases where the assemblers can produce different bytes.
 
@@ -73,7 +73,7 @@ Each patch is for the members [its page](docs/patches.md) names:
 - [`drop-r0-move-nop`](docs/patches.md#drop-r0-move-nop) drops SHCASM's `NOP` right after its `MOV Rm,R0` outside a delay slot. It deletes an instruction.
 - [`fill-call-slot`](docs/patches.md#fill-call-slot) drops SHCASM's `NOP` in the delay slot of its `JSR @Rm` when its `ADD #imm,Rn` to R8 to R14 comes right below, so the add fills the slot. It moves an instruction across a call.
 
-A patch reads only its input text and its own rules, never a target object. Applying one doesn't show that the code still runs the same, or guarantee an object that matches a target. The objects check the result separately, with `tools/objects.py`.
+A patch reads only its input text and its own rules, never a target object. Applying one doesn't show that the code still runs the same, or guarantee an object that matches a target. `tools/objects.py` checks that separately, assembling the result and comparing it with the target object.
 
 ## Library
 
@@ -86,7 +86,7 @@ Compile `shckit.c` with your application and include [`shckit.h`](shckit.h), whi
 - `make fuzz` feeds any bytes to the reader, every command and every selection of patches. It needs Clang with libFuzzer, and runs for `FUZZ_TIME` seconds, 60 by default.
 - `make golden CORPUS=DIR` applies each case's patches to its SHC text and compares the result with the case's expected text. `tools/objects.py` assembles the results with asmsh and compares them with the cases' objects.
 
-The corpus and Hitachi's tools stay out of the repository, so CI runs neither. It runs the tests under GCC and Clang, lint, and fuzzing on every push and pull request.
+The corpus and Hitachi's tools stay out of the repository, so CI runs neither the golden texts nor their object comparisons. It runs the tests under GCC and Clang, lint, and fuzzing on every push and pull request.
 
 ## License
 
